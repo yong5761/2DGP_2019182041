@@ -3,7 +3,45 @@ import random
 
 
 # Game object class here
+class SmallBall:
+    def __init__(self):
+        self.x, self.y = random.randint(0, 800), 599
+        self.frame = random.randint(0,1)
+        self.image = load_image('ball21x21.png')
+        
+    def update(self):
+       
+        self.y -= random.randint(4, 15)
 
+    def draw(self):
+        self.image.clip_draw(self.frame*100, 0, 21, 21, self.x, self.y)
+class BigBall:
+    def __init__(self):
+        self.x, self.y = random.randint(0, 800), 599
+        self.frame = random.randint(0, 1)
+        self.image = load_image('ball41x41.png')
+    def update(self):
+        self.y -= random.randint(4, 15)
+    def draw(self):
+        self.image.clip_draw(self.frame*100, 0, 41, 41, self.x, self.y)
+
+class Boy:
+    def __init__(self):
+        self.x, self.y = random.randint(100, 700), 90
+        self.frame = random.randint(0, 7)
+        self.image = load_image('run_animation.png')
+    def update(self):
+        self.frame = (self.frame + 1) % 8
+        self.x += 5
+    def draw(self):
+        self.image.clip_draw(self.frame*100, 0, 100, 100, self.x, self.y)
+
+class Grass:
+    def __init__(self):
+        self.image = load_image('grass.png')
+    def draw(self):
+        self.image.draw(400, 30)
+    def update(self): pass
 
 def handle_events():
     global running
@@ -15,10 +53,41 @@ def handle_events():
             running = False
 
 
+def reset_world():
+    global running
+    global world
+    global grass
+    running = True
+    world = []
+    grass = Grass()
+    world.append(grass)
+    team = [Boy() for i in range(11)]
+    smallball = [SmallBall() for j in range(10)]
+    bigball=[BigBall() for k in range(10)]
+    world += team
+    world += smallball
+    world += bigball
 
+
+def update_world():
+    for o in world:
+        o.update()
+
+def render_world():
+    clear_canvas()
+    for o in world:
+        o.draw()
+    update_canvas()
 
 open_canvas()
 
+reset_world()
+
+while running:
+    handle_events()
+    update_world()
+    render_world()
+    delay(0.05)
 
 
 close_canvas()

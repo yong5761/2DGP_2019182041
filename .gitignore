@@ -151,3 +151,6 @@ fabric.properties
 # *.ipr
 
 # End of https://www.gitignore.io/api/python,pycharm
+
+# Drill11 과제 (별도 GitHub 저장소로 관리)
+drill11/

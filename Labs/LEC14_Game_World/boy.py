@@ -1,5 +1,7 @@
 from math import pi
 
+import game_world
+from ball import Ball
 from pico2d import get_canvas_width, get_time, load_image
 from sdl2 import (SDL_KEYDOWN, SDL_KEYUP, SDLK_LEFT, SDLK_RIGHT,
                   SDLK_SPACE)
@@ -8,7 +10,7 @@ from transitions import Machine
 
 class Boy:
     def __init__(self):
-        self.x, self.y = 400, 90
+        self.x, self.y = 400, 30
         self.frame = 0
         self.image = load_image('animation_sheet.png')
         self.idle_started_at = get_time()
@@ -50,6 +52,12 @@ class Boy:
             self.wake_up()
             return
 
+        if (event.type == SDL_KEYDOWN and
+                event.key == SDLK_SPACE and
+                self.state in ('IDLE', 'RUN')):
+            self.fire_ball()
+            return
+
         if (event.type not in (SDL_KEYDOWN, SDL_KEYUP) or
                 event.key not in (SDLK_LEFT, SDLK_RIGHT)):
             return
@@ -70,6 +78,10 @@ class Boy:
         elif self.state == 'RUN':
             self.dir = 0
             self.stop_run()
+
+    def fire_ball(self):
+        ball = Ball(self.x, self.y, self.face_dir * 10)
+        game_world.add_object(ball, 1)
 
     def update(self):
         if self.state == 'IDLE':
