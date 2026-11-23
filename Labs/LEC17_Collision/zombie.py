@@ -59,17 +59,22 @@ class Zombie:
                 image.composite_draw(0, 'h', self.x, self.y, 200, 200)
             else:
                 image.draw(self.x, self.y, 200, 200)
+            draw_rectangle(*self.get_bb())
         if self.ball_count==1:
             if self.dir < 0:
-                image.composite_draw(0, 'h', self.x, self.y, 100, 100)
+                image.composite_draw(0, 'h', self.x, self.y-50, 100, 100)
             else:
-                image.draw(self.x, self.y, 100, 100)
-        draw_rectangle(*self.get_bb())
+                image.draw(self.x, self.y-50, 100, 100)
+            draw_rectangle(*self.get_bb())
+        
         Zombie.font.draw(self.x - 10, self.y + 60, f'{self.ball_count}', (0, 0, 255))
         
 
     def get_bb(self):
-        return self.x - 100, self.y - 100, self.x + 100, self.y + 100
+        if self.ball_count==0:
+            return self.x - 100, self.y - 100, self.x + 100, self.y + 100
+        if self.ball_count==1:
+             return self.x - 50, self.y - 100, self.x + 50, self.y
 
     def handle_collision(self, group, other):
         image = Zombie.images['Walk'][int(self.frame)]
