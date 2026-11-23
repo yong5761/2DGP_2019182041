@@ -4,11 +4,14 @@
 #   python check_collision.py .            같음
 #   python check_collision.py --recipe     넣을 수 있는 기능 목록 보기
 #   python check_collision.py --recipe 반사    해당 기능 코드 출력
+#   python check_collision.py --commit     커밋 로그 확인 (채점 항목!)
+#   python check_collision.py --commit     커밋 로그 상태 확인 (채점 항목!)
 #
 # 문제를 찾으면 "고치는 법"에 붙여 넣을 코드를 그대로 찍어 준다.
 
 import ast
 import os
+import subprocess
 import sys
 
 PAIR_FUNC = 'add_collision_pair'
@@ -429,6 +432,161 @@ boy.py 의 handle_collision 에 분기를 더해도 되고, 안 더해도 된다
 self.fired 로 한 번만 작동하게 막는 것이 핵심이다.
 '''),
 
+
+'낙하': ('여러 개가 제각각 속도로 떨어져 바닥에 멈추기', """
+클래스를 만들고 객체를 여러 개 생성하는 방식으로 한다.
+
+falling_ball.py
+
+    import random
+    from pico2d import load_image
+    import game_framework
+
+    GROUND_Y = 50          # 바닥 높이. 땅 그림에 맞게 고친다
+
+    class FallingBall:
+        images = {}
+
+        def __init__(self):
+            self.ball_type = random.choice([1, 2])
+            if self.ball_type not in FallingBall.images:
+                FallingBall.images[self.ball_type] = load_image(
+                    'ball21x21.png' if self.ball_type == 1 else 'ball41x41.png')
+            self.image = FallingBall.images[self.ball_type]
+            self.radius = 10.5 if self.ball_type == 1 else 20.5
+            self.x = random.randint(50, 1550)
+            self.y = 599
+            self.speed = random.uniform(100.0, 400.0)   # 공마다 다른 속도
+            self.stopped = False
+
+        def update(self):
+            if self.stopped:
+                return
+            self.y -= self.speed * game_framework.frame_time
+            if self.y - self.radius <= GROUND_Y:
+                self.y = GROUND_Y + self.radius          # 땅에 정확히 붙인다
+                self.stopped = True
+
+        def draw(self):
+            self.image.draw(self.x, self.y)
+
+play_mode.py 의 init() 에서
+
+    balls = [FallingBall() for _ in range(20)]
+    game_world.add_objects(balls, 1)
+
+채점에서 자주 깎이는 곳
+  - "땅에 정확히 붙어야 함" → self.y 를 GROUND_Y + radius 로 맞춰 준다.
+    속도만 0으로 만들면 조금 파고든 채로 멈춘다.
+  - "속도가 제각각" → random.uniform 으로 공마다 다르게 준다.
+    상수 하나를 공유하면 전부 같이 떨어진다.
+  - 큰 공과 작은 공은 radius 가 다르다. 멈추는 높이도 달라야 한다.
+"""),
+
+'랜덤생성': ('화면에 여러 개를 무작위로 만들어 두기', """
+play_mode.py 의 init() 에서
+
+    import random
+
+    balls = [Ball(random.randint(100, 1500), 599, 0) for _ in range(20)]
+    game_world.add_objects(balls, 1)
+
+자주 쓰는 random 함수
+
+    random.randint(100, 1500)        정수, 양 끝 포함
+    random.uniform(100.0, 400.0)     실수
+    random.choice([1, 2])            목록에서 하나
+    random.random()                  0.0 ~ 1.0 실수
+
+주의
+  게임 화면 폭은 main.py 의 open_canvas 에 적힌 값이다. 1600 이면
+  가장자리에 걸치지 않게 50 ~ 1550 정도로 잡는다.
+"""),
+
+'추적': ('목표 지점이나 대상을 향해 이동', """
+zombie.py 의 update() 안
+
+    import math
+
+    def update(self):
+        dt = game_framework.frame_time
+        self.frame = (self.frame + FRAMES_PER_ACTION * ACTION_PER_TIME * dt) % FRAMES_PER_ACTION
+
+        dx = self.tx - self.x
+        dy = self.ty - self.y
+        dist = math.sqrt(dx * dx + dy * dy)
+        if dist < 5.0:
+            return                      # 도착
+        self.dir = math.atan2(dy, dx)   # 목표를 향하는 각도(라디안)
+        self.x += self.speed * math.cos(self.dir) * dt
+        self.y += self.speed * math.sin(self.dir) * dt
+
+좌우 반전은 각도의 코사인 부호로 본다
+
+    def draw(self):
+        image = Zombie.images[self.state][int(self.frame)]
+        if math.cos(self.dir) < 0:
+            image.composite_draw(0, 'h', self.x, self.y, 100, 100)
+        else:
+            image.draw(self.x, self.y, 100, 100)
+
+소년을 쫓게 하려면 매 프레임 목표를 소년 위치로 둔다
+
+    self.tx, self.ty = common.boy.x, common.boy.y
+
+math.atan2(dy, dx) 는 (dx, dy) 방향의 각도를 돌려준다.
+dx 가 0 이어도 안전하다. atan(dy/dx) 를 쓰면 0으로 나누기가 난다.
+"""),
+
+'상태추가': ('상태 머신에 새 상태 넣기', """
+boy.py 에 새 상태 클래스를 만든다
+
+    class Jump:
+        def enter(self, boy):
+            boy.frame = 0
+            boy.jump_speed = 500.0
+
+        def do(self, boy):
+            dt = game_framework.frame_time
+            boy.y += boy.jump_speed * dt
+            boy.jump_speed -= 1000.0 * dt
+            if boy.y <= 90:
+                boy.y = 90
+                boy.land()
+
+        def draw(self, boy):
+            boy.image.clip_draw(int(boy.frame) * 100, 100, 100, 100, boy.x, boy.y)
+
+        def space(self, boy):
+            pass
+
+        def move(self, boy):
+            pass
+
+Boy.__init__ 의 states 와 Machine 에 추가한다
+
+    self.states = {'IDLE': Idle(), 'SLEEP': Sleep(), 'RUN': Run(), 'JUMP': Jump()}
+
+    states=['IDLE', 'SLEEP', 'RUN', 'JUMP'],
+    transitions=[
+        ...기존...
+        {'trigger': 'start_jump', 'source': ['IDLE', 'RUN'], 'dest': 'JUMP'},
+        {'trigger': 'land', 'source': 'JUMP', 'dest': 'IDLE'},
+    ],
+
+진입 함수도 추가한다
+
+    def on_enter_JUMP(self):
+        self.states['JUMP'].enter(self)
+
+빠뜨리기 쉬운 것
+  - states 사전에 넣는 것
+  - Machine 의 states 목록에 넣는 것
+  - transitions 에 들어가는 길과 나오는 길을 둘 다 만드는 것
+  - on_enter_상태이름 함수
+  네 군데 중 하나만 빠져도 조용히 동작을 안 하거나 터진다
+"""),
+
 '새객체': ('새 객체를 충돌에 넣을 때 할 일', '''
 1. get_bb() 추가 - (left, bottom, right, top) 네 개
 
@@ -565,9 +723,146 @@ def has_call(trees, name):
     return False
 
 
+def check_commits(folder):
+    try:
+        out = subprocess.run(['git', 'log', '--oneline', '--', '.'],
+                             cwd=folder, capture_output=True, text=True, timeout=10)
+    except Exception:
+        return None, 'git 을 실행할 수 없다.'
+    if out.returncode != 0:
+        return None, 'git 저장소가 아니거나 git 이 없다.'
+    return [l for l in out.stdout.splitlines() if l.strip()], None
+
+
+def check_uncommitted(folder):
+    try:
+        out = subprocess.run(['git', 'status', '--porcelain', '--', '.'],
+                             cwd=folder, capture_output=True, text=True, timeout=10)
+    except Exception:
+        return None
+    if out.returncode != 0:
+        return None
+    return [l for l in out.stdout.splitlines() if l.strip()]
+
+
+def fix_missing_update(cls, fname):
+    return (fname + ' 의 class ' + cls + ' 안에 추가한다.\n\n'
+            '    def update(self):\n'
+            '        pass\n\n'
+            'game_world 에 등록된 객체는 매 프레임 update() 와 draw() 가 불린다.\n'
+            '둘 중 하나가 없으면 AttributeError 로 터진다.')
+
+
+def fix_missing_draw(cls, fname):
+    return (fname + ' 의 class ' + cls + ' 안에 추가한다.\n\n'
+            '    def draw(self):\n'
+            '        self.image.draw(self.x, self.y)')
+
+
+def fix_frame_time(attr, code):
+    return ('프레임마다 같은 값을 더하면 컴퓨터 속도에 따라 빨라지거나 느려진다.\n'
+            '지난 프레임에서 흐른 시간을 곱해야 한다.\n\n'
+            '    import game_framework\n\n'
+            '    self.' + attr + ' += 속도 * game_framework.frame_time\n\n'
+            '또는 함수 앞에서 한 번 받아 두고 쓴다.\n\n'
+            '    dt = game_framework.frame_time\n'
+            '    self.' + attr + ' += 속도 * dt\n\n'
+            '지금 줄:  ' + code + '\n'
+            '(점프처럼 일부러 고정값을 더하는 경우라면 무시해도 된다)')
+
+
+def fix_missing_file(name, names):
+    cand = ', '.join(sorted(n for n in names if n.lower().endswith(('.png', '.ttf')))[:12])
+    return ('load_image / load_font 에 적은 이름이 이 폴더에 없다.\n'
+            '파일 이름과 대소문자, 확장자를 확인한다. 하위 폴더에 있으면\n'
+            "'./폴더/파일.png' 처럼 경로를 함께 적어야 한다.\n\n"
+            '적은 이름:  ' + name + '\n'
+            '폴더에 있는 것:  ' + cand)
+
+
+def check_generic(trees, classes, folder):
+    problems = []
+
+    for cname, (fname, methods) in sorted(classes.items()):
+        if 'draw' in methods and 'update' not in methods:
+            problems.append((fname + ' ' + cname + ': draw 는 있는데 update 가 없다',
+                             fix_missing_update(cname, fname)))
+        if 'update' in methods and 'draw' not in methods:
+            problems.append((fname + ' ' + cname + ': update 는 있는데 draw 가 없다',
+                             fix_missing_draw(cname, fname)))
+
+    for fname, tree in trees.items():
+        if isinstance(tree, SyntaxError):
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.AugAssign):
+                continue
+            if not isinstance(node.op, (ast.Add, ast.Sub)):
+                continue
+            tgt = node.target
+            if not (isinstance(tgt, ast.Attribute) and tgt.attr in ('x', 'y')):
+                continue
+            src = ast.unparse(node.value)
+            if 'frame_time' in src or 'dt' in src:
+                continue
+            code = ast.unparse(node)
+            problems.append((fname + ':' + str(node.lineno)
+                             + ' 이동에 시간이 안 곱해졌다  ->  ' + code,
+                             fix_frame_time(tgt.attr, code)))
+
+    names = set(os.listdir(folder))
+    for fname, tree in trees.items():
+        if isinstance(tree, SyntaxError):
+            continue
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call)
+                    and call_name(node) in ('load_image', 'load_font')):
+                continue
+            if not node.args:
+                continue
+            fn = const_str(node.args[0])
+            if fn is None:
+                continue
+            head = fn.lstrip('./').split('/')[0]
+            if head not in names:
+                problems.append((fname + ':' + str(node.lineno)
+                                 + ' 파일이 폴더에 없다  ->  ' + fn,
+                                 fix_missing_file(fn, names)))
+
+    return problems
+
+
 # ----------------------------------------------------------------------
 # 출력
 # ----------------------------------------------------------------------
+
+def print_commit_report(folder):
+    print(LINE)
+    print('커밋 로그 점검  —  채점 항목이다. 부족하면 0점.')
+    print(LINE)
+    lines, err = check_commits(folder)
+    if err:
+        print('  ! ' + err)
+        return
+    print('  이 폴더에 대한 커밋 ' + str(len(lines)) + '개')
+    for l in lines[:15]:
+        print('    ' + l)
+    if len(lines) > 15:
+        print('    ... 외 ' + str(len(lines) - 15) + '개')
+    dirty = check_uncommitted(folder)
+    print()
+    if dirty:
+        print('  아직 커밋 안 된 파일 ' + str(len(dirty)) + '개')
+        for l in dirty[:15]:
+            print('    ' + l)
+    else:
+        print('  커밋 안 된 변경 없음.')
+    print()
+    print('  기능 하나 될 때마다 커밋한다.')
+    print('    git add .')
+    print('    git commit -m "무엇을 했는지 한 줄"')
+    print()
+
 
 def show_problem(n, title, fix):
     print()
@@ -605,10 +900,19 @@ def main():
     if args and args[0] == '--recipe':
         return show_recipes(args[1] if len(args) > 1 else None)
 
+    show_commit_only = False
+    if args and args[0] == '--commit':
+        show_commit_only = True
+        args = args[1:]
+
     folder = args[0] if args else '.'
     if not os.path.isdir(folder):
         print(f'폴더가 없다: {folder}')
         return 1
+
+    if show_commit_only:
+        print_commit_report(folder)
+        return 0
 
     trees = parse_files(folder)
     if not trees:
@@ -692,6 +996,8 @@ def main():
         problems.append((f"'{g}' 그룹을 등록한 곳이 없다 — 오타일 수 있다",
                          fix_group_only_handled(g)))
 
+    problems.extend(check_generic(trees, classes, folder))
+
     for fname, tree in trees.items():
         if isinstance(tree, SyntaxError):
             problems.append((f'{fname}:{tree.lineno} 구문 오류 — {tree.msg}',
@@ -715,8 +1021,16 @@ def main():
         for i, (title, fix) in enumerate(problems, 1):
             show_problem(i, title, fix)
 
+    lines, err = check_commits(folder)
+    dirty = check_uncommitted(folder)
     print(THIN)
-    print('기능을 추가하려면:  python check_collision.py --recipe')
+    if err is None:
+        msg = '커밋 ' + str(len(lines)) + '개'
+        msg += (', 커밋 안 된 변경 ' + str(len(dirty)) + '개') if dirty else ', 커밋 안 된 변경 없음'
+        print(msg)
+        print('커밋 로그는 채점 항목이다. 기능 하나 될 때마다 커밋할 것.')
+    print('기능 추가:  python check_collision.py --recipe')
+    print('커밋 확인:  python check_collision.py --commit')
     print(THIN)
     print()
     return 0
