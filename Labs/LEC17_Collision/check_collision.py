@@ -726,21 +726,23 @@ def has_call(trees, name):
 def check_commits(folder):
     try:
         out = subprocess.run(['git', 'log', '--oneline', '--', '.'],
-                             cwd=folder, capture_output=True, text=True, timeout=10)
+                             cwd=folder, capture_output=True, text=True,
+                             encoding='utf-8', errors='replace', timeout=10)
     except Exception:
         return None, 'git 을 실행할 수 없다.'
-    if out.returncode != 0:
-        return None, 'git 저장소가 아니거나 git 이 없다.'
+    if out.returncode != 0 or not out.stdout:
+        return None, 'git 저장소가 아니거나 커밋이 없다.'
     return [l for l in out.stdout.splitlines() if l.strip()], None
 
 
 def check_uncommitted(folder):
     try:
         out = subprocess.run(['git', 'status', '--porcelain', '--', '.'],
-                             cwd=folder, capture_output=True, text=True, timeout=10)
+                             cwd=folder, capture_output=True, text=True,
+                             encoding='utf-8', errors='replace', timeout=10)
     except Exception:
         return None
-    if out.returncode != 0:
+    if out.returncode != 0 or out.stdout is None:
         return None
     return [l for l in out.stdout.splitlines() if l.strip()]
 
@@ -780,10 +782,27 @@ def fix_missing_file(name, names):
             '폴더에 있는 것:  ' + cand)
 
 
+def arg_count(fn):
+    a = fn.args
+    return len(a.posonlyargs) + len(a.args)
+
+
+def is_world_object(methods):
+    # game_world 에 등록되는 객체는 update(self) / draw(self) 처럼 인자가 self 뿐이다.
+    # 상태 클래스는 draw(self, boy) 처럼 인자를 더 받으므로 제외한다.
+    for name in ('update', 'draw'):
+        fn = methods.get(name)
+        if fn is not None and arg_count(fn) != 1:
+            return False
+    return True
+
+
 def check_generic(trees, classes, folder):
     problems = []
 
     for cname, (fname, methods) in sorted(classes.items()):
+        if not is_world_object(methods):
+            continue
         if 'draw' in methods and 'update' not in methods:
             problems.append((fname + ' ' + cname + ': draw 는 있는데 update 가 없다',
                              fix_missing_update(cname, fname)))
