@@ -143,7 +143,10 @@ class Boy:
         self.ball_count -= 1
         ball = Ball(self.x + self.face_dir * 40, self.y + 60, self.face_dir,
                     1 if self.item == 'Ball' else 2)
-        game_world.add_oject(ball)
+        game_world.add_object(ball, 1)
+        game_world.add_collision_pair('grass:ball', None, ball)
+        game_world.add_collision_pair('boy:ball', None, ball)
+        game_world.add_collision_pair('zombie:ball', None, ball)
 
     def pause(self):
         self.pressed_keys.clear()
@@ -182,3 +185,10 @@ class Boy:
     def draw(self):
         self.states[self.state].draw(self)
         self.font.draw(self.x - 10, self.y + 50, f'{self.ball_count:02d}', (255, 255, 0))
+
+
+    def get_bb(self):
+        return self.x - 50, self.y - 50, self.x + 50, self.y + 50
+    def handle_collision(self, group, other):
+        if group == "boy:ball":
+            self.ball_count += 1

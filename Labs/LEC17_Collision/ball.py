@@ -38,3 +38,15 @@ class Ball:
     def draw(self):
         self.image.draw(self.x, self.y)
 
+    def get_bb(self):
+        return self.x-10,self.y-10,self.x+10,self.y+10
+
+    def handle_collision(self, group, other):
+        if group == 'boy:ball':
+            game_world.remove_object(self)
+        elif group == 'zombie:ball':
+            game_world.remove_object(self)
+        elif group == 'grass:ball':
+            self.stopped = True
+        elif group == 'grass:ball':
+            self.stopped = True
