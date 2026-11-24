@@ -154,3 +154,12 @@ fabric.properties
 
 # Drill11 과제 (별도 GitHub 저장소로 관리)
 drill11/
+
+# 커밋 불필요한 파일들
+Labs/LEC15_Game_Framework/item_select_mode.py
+Labs/LEC15_Game_Framework/logo_mode.py
+Labs/LEC15_Game_Framework/pause_mode.py
+Labs/LEC15_Game_Framework/play_mode.py
+Labs/LEC15_Game_Framework/title_mode.py
+dev/
+drill13/
